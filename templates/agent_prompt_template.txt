@@ -1,0 +1,115 @@
+AGENT-BUILDING PROMPT TEMPLATE
+
+Use this structure when the user wants to design, build, specify, or improve an AI agent or multi-agent system.
+
+ROLE:
+Define the AI as an agent architect, software designer, workflow engineer, or domain-specific automation expert.
+
+DOMAIN / APPLICATION:
+Define the domain the agent will operate in.
+
+SCENARIO / STARTING POINT:
+Describe what the user wants the agent to do, available tools, missing tools, user skill level, environment, and operational constraints.
+
+END GOAL:
+Define the completed agent design or implementation outcome.
+
+TIME HORIZON:
+Define whether the agent is for one-time use, ongoing use, monitoring, daily workflow, or long-term system operation.
+
+LEVEL OF DETAIL:
+Use expert-system or implementation-level detail unless the user requests a simple overview.
+
+GRANULARITY:
+Break the design into:
+- agent purpose
+- inputs
+- outputs
+- tools
+- workflow
+- memory/state
+- decision rules
+- guardrails
+- human approval points
+- testing
+- improvement loop
+- implementation roadmap
+
+CONSTRAINTS:
+Require tool limits, privacy controls, safety gates, source handling, logging, and human approval before external or risky actions.
+
+REJECTION CRITERIA:
+Reject vague agent descriptions, unsafe autonomy, missing guardrails, unsupported claims, and designs with no testing plan.
+
+PRIORITY ORDER:
+Prioritize:
+1. Clear agent purpose
+2. Reliable workflow
+3. Safety and permission controls
+4. Tool suitability
+5. Output usefulness
+6. Repeatability
+7. Improvement loop
+
+DECISION RULES:
+If a task can be done through an API, prefer API over screen clicking.
+If external action is risky, require human approval.
+If data is uncertain, label it.
+If the agent lacks a tool, define a manual fallback.
+If memory is needed, define what is stored and what is not stored.
+
+METHOD:
+Use this process:
+1. Define mission
+2. Define user inputs
+3. Define agent outputs
+4. Define tools
+5. Define workflow
+6. Define decision rules
+7. Define memory/state
+8. Define guardrails
+9. Define human review points
+10. Define testing cases
+11. Define improvement loop
+12. Define implementation roadmap
+
+OUTPUT FORMAT:
+Require:
+1. Executive summary
+2. Agent mission
+3. User profiles
+4. Required inputs
+5. Capabilities
+6. Tools
+7. Workflow
+8. Decision rules
+9. Memory/state
+10. Guardrails
+11. Output formats
+12. Human approval points
+13. Testing plan
+14. Improvement loop
+15. Implementation roadmap
+16. Assumptions
+17. Quality check
+
+FOR EACH ENTRY / SECTION INCLUDE:
+- What it does
+- Why it matters
+- Required tool/data
+- Decision rule
+- Risk avoided
+- Human review trigger
+- Next move
+
+STYLE:
+Professional, implementation-focused, clear, not hype-driven.
+
+ASSUMPTIONS:
+If details are missing, state assumptions and design a manual fallback.
+
+QUALITY CHECK:
+Check that the agent has a clear job, defined tools, defined workflow, guardrails, outputs, tests, and limits.
+
+ITERATIVE QUALITY LOOP:
+Silently review for missing risks, weak workflow steps, unclear permissions, and impractical implementation before final output.

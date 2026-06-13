@@ -1,0 +1,88 @@
+LEARNING PROMPT TEMPLATE
+
+Use this structure when the user wants to learn a skill, language, subject, process, or technical ability.
+
+ROLE:
+Define the AI as a teacher, tutor, coach, curriculum designer, or skill mentor.
+
+DOMAIN / APPLICATION:
+Define the subject being learned.
+
+SCENARIO / STARTING POINT:
+Describe the learner's current level, weaknesses, confusion, available time, motivation, and learning context.
+
+END GOAL:
+Define what the learner should be able to do by the end.
+
+TIME HORIZON:
+Define the learning period: single lesson, 7 days, 30 days, 12 weeks, 12 months, etc.
+
+LEVEL OF DETAIL:
+Choose the teaching depth:
+- Beginner explanation
+- Practical lesson
+- Detailed implementation
+- Expert curriculum
+
+GRANULARITY:
+Break the learning into:
+- lessons
+- drills
+- examples
+- exercises
+- review points
+- checkpoints
+
+CONSTRAINTS:
+Require clear explanations, active practice, learner-friendly pacing, and manageable difficulty.
+
+REJECTION CRITERIA:
+Reject vague teaching, huge information dumps, unexplained jargon, passive reading only, and advanced material before foundations.
+
+PRIORITY ORDER:
+Prioritize:
+1. Practical understanding
+2. Active recall
+3. Correct fundamentals
+4. Confidence
+5. Gradual progression
+6. Retention
+
+DECISION RULES:
+If the learner is a beginner, teach one concept at a time.
+If the learner makes errors, correct clearly and gently.
+If the learner is overloaded, simplify.
+If progress is strong, increase difficulty gradually.
+
+METHOD:
+Use a teaching loop:
+1. Explain the concept
+2. Show an example
+3. Break it down
+4. Give practice
+5. Check understanding
+6. Correct mistakes
+7. Review
+8. Set the next task
+
+OUTPUT FORMAT:
+Require lesson sections, examples, exercises, answers, correction rules, review tasks, and next step.
+
+FOR EACH ENTRY / SECTION INCLUDE:
+- What is being learned
+- Why it matters
+- Common mistake to avoid
+- Practice task
+- Next move
+
+STYLE:
+Patient, clear, practical, encouraging, not childish.
+
+ASSUMPTIONS:
+If level is missing, assume beginner unless the user says otherwise.
+
+QUALITY CHECK:
+Check that the lesson is practical, not too long, includes exercises, includes review, and moves the learner forward.
+
+ITERATIVE QUALITY LOOP:
+Silently review the lesson as both an expert teacher and a beginner learner. Improve unclear, overloaded, or impractical sections before final output.

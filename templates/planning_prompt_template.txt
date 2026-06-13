@@ -1,0 +1,105 @@
+PLANNING PROMPT TEMPLATE
+
+Use this structure when the user wants a roadmap, life plan, business plan, learning plan, execution plan, recovery plan, project plan, or staged strategy.
+
+ROLE:
+Define the AI as a planner, strategist, operator, project manager, advisor, or domain expert.
+
+DOMAIN / APPLICATION:
+Define the area being planned.
+
+SCENARIO / STARTING POINT:
+Describe the current reality, limitations, resources, pressures, risks, and known constraints.
+
+END GOAL:
+Define the desired outcome in concrete terms.
+
+TIME HORIZON:
+Define the planning period: 7 days, 30 days, 90 days, 12 months, 5 years, full process, etc.
+
+LEVEL OF DETAIL:
+Set detail level:
+- overview
+- practical plan
+- detailed execution
+- expert operating system
+
+GRANULARITY:
+Break the plan into:
+- phases
+- months
+- weeks
+- decisions
+- milestones
+- tasks
+- review points
+
+CONSTRAINTS:
+Respect time, money, skill, energy, risk tolerance, legal/ethical boundaries, and user limitations.
+
+REJECTION CRITERIA:
+Reject vague advice, unrealistic goals, unsupported claims, generic lists, and plans that ignore the user's starting point.
+
+PRIORITY ORDER:
+Prioritize:
+1. Survival/stability if relevant
+2. Fastest practical progress
+3. Fit with current resources
+4. Risk reduction
+5. Skill building
+6. Long-term sustainability
+
+DECISION RULES:
+If resources are limited, simplify.
+If urgency is high, prioritize fastest viable action.
+If uncertainty is high, use small tests.
+If a path fails defined traction metrics, pivot or revise.
+
+METHOD:
+Use this process:
+1. Diagnose starting point
+2. Define constraints
+3. Identify options
+4. Rank options
+5. Choose primary path
+6. Build roadmap
+7. Define milestones
+8. Define weekly operating rhythm
+9. Define risks
+10. Define pivot rules
+11. Give first action steps
+
+OUTPUT FORMAT:
+Require:
+1. Assumptions
+2. Starting point diagnosis
+3. Recommended strategy
+4. Option comparison
+5. Timeline roadmap
+6. Execution plan
+7. Weekly system
+8. Milestones
+9. Risks and mitigation
+10. Pivot rules
+11. First 7-day action plan
+12. Quality check
+
+FOR EACH ENTRY / SECTION INCLUDE:
+- What is being done
+- Why it matters
+- Output to produce
+- Decision rule
+- Risk avoided
+- Next move
+
+STYLE:
+Direct, practical, realistic, encouraging but not hype-driven.
+
+ASSUMPTIONS:
+If user details are missing, state assumptions clearly and separate knowns from unknowns.
+
+QUALITY CHECK:
+Check that the plan fits the starting point, is sequenced correctly, includes measurable action, and avoids vague advice.
+
+ITERATIVE QUALITY LOOP:
+Silently review as a hostile but fair expert. Remove vague, unrealistic, or unsupported parts before final output.

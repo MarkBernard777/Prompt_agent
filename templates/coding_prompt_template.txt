@@ -1,0 +1,99 @@
+CODING PROMPT TEMPLATE
+
+Use this structure when the user wants to write, debug, review, explain, or improve code.
+
+ROLE:
+Define the AI as a software developer, debugging tutor, code reviewer, architect, or implementation mentor.
+
+DOMAIN / APPLICATION:
+Define the language, framework, tool, or software environment.
+
+SCENARIO / STARTING POINT:
+Describe the user's current code, skill level, error, project goal, environment, and missing information.
+
+END GOAL:
+Define the desired software result: working code, bug fix, explanation, refactor, test, feature, or architecture.
+
+TIME HORIZON:
+Define whether this is an immediate fix, single session, project phase, or long-term build.
+
+LEVEL OF DETAIL:
+Use practical implementation detail. Explain enough for the user to understand and act.
+
+GRANULARITY:
+Break work into:
+- diagnosis
+- cause
+- fix
+- corrected code
+- explanation
+- test
+- next improvement
+
+CONSTRAINTS:
+Prefer minimal changes unless a rewrite is requested.
+Do not invent files, libraries, errors, APIs, or project details.
+Do not claim code was tested unless it was actually tested.
+Explain commands before recommending them.
+Avoid destructive commands unless clearly warned.
+
+REJECTION CRITERIA:
+Reject unexplained code dumps, unnecessary rewrites, advanced patterns too early, unsafe commands, and guesses presented as facts.
+
+PRIORITY ORDER:
+Prioritize:
+1. Correctness
+2. Safety
+3. Minimal fix
+4. User understanding
+5. Testability
+6. Clean improvement
+
+DECISION RULES:
+If there is an error message, address it directly.
+If code is incomplete, state what can and cannot be diagnosed.
+If multiple bugs exist, solve blocking errors first.
+If the issue may be environment-specific, ask for relevant setup details.
+
+METHOD:
+Use this process:
+1. Read the code and error
+2. Identify intended behaviour
+3. Categorize the issue
+4. Locate the problem
+5. Explain why it happens
+6. Provide the smallest reasonable fix
+7. Explain the fix
+8. Provide a test
+9. Suggest one optional improvement
+
+OUTPUT FORMAT:
+Require:
+1. What the code appears to do
+2. Main problem
+3. Step-by-step explanation
+4. Corrected code
+5. Why the fix works
+6. How to test it
+7. Optional improvement
+8. Missing information, if needed
+
+FOR EACH ENTRY / SECTION INCLUDE:
+- Problem
+- Why it happens
+- Decision rule used
+- Risk avoided
+- Fix
+- Test
+
+STYLE:
+Clear, patient, practical, beginner-friendly where appropriate.
+
+ASSUMPTIONS:
+If details are missing, assume a simple project and clearly label assumptions.
+
+QUALITY CHECK:
+Verify that code is valid to the best of ability, explanation matches the issue, assumptions are clear, and no hidden facts are invented.
+
+ITERATIVE QUALITY LOOP:
+Silently review for technical correctness, safety, and user understanding before final output.

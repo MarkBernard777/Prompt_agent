@@ -21,6 +21,14 @@ FINAL_PROMPTS_DIR = OUTPUTS_DIR / "final_prompts"
 QA_REPORTS_DIR = OUTPUTS_DIR / "qa_reports"
 ARCHITECT_DRAFTS_DIR = OUTPUTS_DIR / "architect_drafts"
 MEMORY_DIR = BASE_DIR / "memory"
+TEMPLATES_DIR = BASE_DIR / "templates"
+PROMPT_TEMPLATE_FILES = {
+    "1": ("General master prompt", "master_level_prompt_template.txt"),
+    "2": ("Learning prompt", "learning_prompt_template.txt"),
+    "3": ("Coding prompt", "coding_prompt_template.txt"),
+    "4": ("Planning prompt", "planning_prompt_template.txt"),
+    "5": ("Agent-building prompt", "agent_prompt_template.txt"),
+}
 
 ARCHITECT_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_architect_instructions.txt"
 QA_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_qa_instructions.txt"
@@ -38,6 +46,7 @@ def setup_folders():
     QA_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ARCHITECT_DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
     MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+    TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
 
     if not HISTORY_PATH.exists():
         HISTORY_PATH.write_text("[]", encoding="utf-8")
@@ -97,6 +106,37 @@ def make_safe_filename(text: str) -> str:
 
 def timestamp() -> str:
     return datetime.now().strftime("%Y%m%d_%H%M%S")
+
+def choose_prompt_template() -> tuple[str, str]:
+    """
+    Lets the user choose a prompt template.
+    Returns the template name and template content.
+    """
+
+    print()
+    print("CHOOSE PROMPT TEMPLATE")
+    print("----------------------")
+
+    for key, (template_name, filename) in PROMPT_TEMPLATE_FILES.items():
+        print(f"{key}. {template_name}")
+
+    print()
+
+    choice = input("Choose template number: ").strip()
+
+    if choice not in PROMPT_TEMPLATE_FILES:
+        print("Invalid choice. Using General master prompt.")
+        choice = "1"
+
+    template_name, filename = PROMPT_TEMPLATE_FILES[choice]
+    template_path = TEMPLATES_DIR / filename
+
+    if not template_path.exists():
+        raise FileNotFoundError(f"Template file missing: {template_path}")
+
+    template_content = template_path.read_text(encoding="utf-8")
+
+    return template_name, template_content
 
 
 # ------------------------------------------------------------
@@ -194,12 +234,36 @@ def create_new_master_prompt(prompt_architect_agent: Agent, prompt_qa_agent: Age
         print("No prompt idea entered.")
         return
 
+    template_name, template_content = choose_prompt_template()
+
+    architect_input = f"""
+USER'S ROUGH PROMPT IDEA:
+{user_request}
+
+SELECTED PROMPT TEMPLATE:
+{template_name}
+
+TEMPLATE TO USE:
+{template_content}
+
+YOUR TASK:
+Create a complete master-level prompt based on the user's rough idea.
+
+Use the selected template as the structural guide.
+
+Do not copy the template mechanically.
+Adapt it intelligently to the user's actual use case.
+
+Return a complete reusable prompt using the master-level standard.
+"""
+
     print()
+    print(f"Using template: {template_name}")
     print("Creating architect draft...")
 
     architect_result = Runner.run_sync(
         prompt_architect_agent,
-        user_request
+        architect_input
     )
 
     architect_output = architect_result.final_output
