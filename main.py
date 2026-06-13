@@ -28,6 +28,7 @@ ARCHITECT_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_architect_instructions.txt"
 QA_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_qa_instructions.txt"
 CLASSIFIER_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_classifier_instructions.txt"
 HISTORY_PATH = MEMORY_DIR / "prompt_history.json"
+SCORES_PATH = MEMORY_DIR / "prompt_scores.json"
 
 MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.5")
 
@@ -66,6 +67,9 @@ def setup_folders() -> None:
 
     if not HISTORY_PATH.exists():
         HISTORY_PATH.write_text("[]", encoding="utf-8")
+    
+    if not SCORES_PATH.exists():
+        SCORES_PATH.write_text("[]", encoding="utf-8")
 
 
 def check_required_files() -> None:
@@ -139,6 +143,97 @@ def add_history_record(
     })
 
     save_history(history)
+
+def load_scores() -> List[Dict[str, Any]]:
+    if not SCORES_PATH.exists():
+        return []
+
+    try:
+        return json.loads(SCORES_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+
+
+def save_scores(scores: List[Dict[str, Any]]) -> None:
+    SCORES_PATH.write_text(
+        json.dumps(scores, indent=2, ensure_ascii=False),
+        encoding="utf-8"
+    )
+
+
+def extract_qa_score(qa_output: str) -> Optional[float]:
+    """
+    Extracts a QA score from text like:
+    QA SCORE:
+    9/10
+
+    or:
+
+    QA SCORE: 8.5/10
+    """
+
+    match = re.search(
+        r"QA\s*SCORE\s*:?\s*\n?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:/|out of)?\s*10?",
+        qa_output,
+        re.IGNORECASE
+    )
+
+    if not match:
+        return None
+
+    try:
+        return float(match.group(1))
+    except ValueError:
+        return None
+
+
+def extract_pass_fail(qa_output: str, qa_score: Optional[float]) -> str:
+    """
+    Extracts PASS / FAIL if the QA Agent provides it.
+    If not found, estimates from score.
+    """
+
+    match = re.search(
+        r"PASS\s*/\s*FAIL\s*:?\s*\n?\s*(PASS|FAIL)",
+        qa_output,
+        re.IGNORECASE
+    )
+
+    if match:
+        return match.group(1).upper()
+
+    if qa_score is None:
+        return "UNKNOWN"
+
+    if qa_score >= 8:
+        return "PASS"
+
+    return "REVIEW"
+
+
+def add_score_record(
+    original_request: str,
+    template_name: str,
+    qa_output: str,
+    final_prompt_path: Path,
+    qa_report_path: Path
+) -> None:
+    scores = load_scores()
+
+    qa_score = extract_qa_score(qa_output)
+    pass_fail = extract_pass_fail(qa_output, qa_score)
+
+    scores.append({
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "original_request": original_request,
+        "template_name": template_name,
+        "qa_score": qa_score,
+        "pass_fail": pass_fail,
+        "final_prompt_path": str(final_prompt_path),
+        "qa_report_path": str(qa_report_path)
+    })
+
+    save_scores(scores)
 
 
 def make_safe_filename(text: str) -> str:
@@ -435,13 +530,13 @@ Your task:
         f"{final_prompt}"
     )
 
-    add_history_record(
-        original_request=user_request,
-        final_prompt_path=final_prompt_path,
-        qa_report_path=qa_report_path,
-        architect_draft_path=architect_draft_path,
-        template_name=template_name
-    )
+    add_score_record(
+    original_request=user_request,
+    template_name=template_name,
+    qa_output=qa_output,
+    final_prompt_path=final_prompt_path,
+    qa_report_path=qa_report_path
+)
 
     print()
     print("DONE")
@@ -644,6 +739,36 @@ def show_prompt_history() -> None:
 
     print()
 
+def show_prompt_scores() -> None:
+    print()
+    print("PROMPT QUALITY SCORES")
+    print("---------------------")
+
+    scores = load_scores()
+
+    if not scores:
+        print("No prompt scores found.")
+        return
+
+    records = list(reversed(scores))
+
+    for index, record in enumerate(records, start=1):
+        created_at = record.get("created_at", "unknown date")
+        template_name = record.get("template_name", "Unknown template")
+        qa_score = record.get("qa_score", "N/A")
+        pass_fail = record.get("pass_fail", "UNKNOWN")
+        original_request = record.get("original_request", "No request recorded")
+
+        short_request = original_request[:80]
+
+        if len(original_request) > 80:
+            short_request += "..."
+
+        print(f"{index}. [{created_at}] {template_name}")
+        print(f"   Score: {qa_score}/10 | Status: {pass_fail}")
+        print(f"   {short_request}")
+
+    print()
 
 def regenerate_prompt_from_history(
     prompt_architect_agent: Agent,
@@ -762,7 +887,8 @@ def print_menu() -> None:
     print("3. Show saved prompts")
     print("4. Show prompt history")
     print("5. Regenerate prompt from history")
-    print("6. Exit")
+    print("6. Show prompt quality scores")
+    print("7. Exit")
     print()
 
 
@@ -800,11 +926,14 @@ def main() -> None:
             )
 
         elif choice == "6":
+            show_prompt_scores()
+
+        elif choice == "7":
             print("Exiting Prompt Architect Agent.")
             break
 
         else:
-            print("Invalid choice. Please choose 1, 2, 3, 4, 5, or 6.")
+            print("Invalid choice. Please choose 1, 2, 3, 4, 5, 6, or 7.")
 
 
 if __name__ == "__main__":

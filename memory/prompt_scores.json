@@ -1,0 +1,11 @@
+[
+  {
+    "created_at": "2026-06-13T22:28:02",
+    "original_request": "Create a prompt to help me debug beginner C# code.",
+    "template_name": "Coding prompt",
+    "qa_score": 9.0,
+    "pass_fail": "PASS",
+    "final_prompt_path": "D:\\Workspace\\30-Life\\Italian_Master_Plan\\PromptArchitectAgent\\outputs\\final_prompts\\20260613_222802_create_a_prompt_to_help_me_debug_beginner_c_code_final_prompt.md",
+    "qa_report_path": "D:\\Workspace\\30-Life\\Italian_Master_Plan\\PromptArchitectAgent\\outputs\\qa_reports\\20260613_222802_create_a_prompt_to_help_me_debug_beginner_c_code_qa_report.md"
+  }
+]
