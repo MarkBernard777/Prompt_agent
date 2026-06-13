@@ -2,6 +2,7 @@ from agents import Agent, Runner
 from dotenv import load_dotenv
 from pathlib import Path
 from datetime import datetime
+from typing import Optional, Tuple, List, Dict, Any
 import json
 import os
 import re
@@ -53,10 +54,10 @@ TEMPLATE_CATEGORY_TO_CHOICE = {
 
 
 # ------------------------------------------------------------
-# CREATE REQUIRED FOLDERS
+# SETUP
 # ------------------------------------------------------------
 
-def setup_folders():
+def setup_folders() -> None:
     FINAL_PROMPTS_DIR.mkdir(parents=True, exist_ok=True)
     QA_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ARCHITECT_DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -67,6 +68,26 @@ def setup_folders():
         HISTORY_PATH.write_text("[]", encoding="utf-8")
 
 
+def check_required_files() -> None:
+    required_files = [
+        ARCHITECT_INSTRUCTIONS_PATH,
+        QA_INSTRUCTIONS_PATH,
+        CLASSIFIER_INSTRUCTIONS_PATH,
+    ]
+
+    for file_path in required_files:
+        if not file_path.exists():
+            raise FileNotFoundError(f"Required file missing: {file_path}")
+
+    for key, (template_name, filename, category) in PROMPT_TEMPLATE_FILES.items():
+        template_path = TEMPLATES_DIR / filename
+
+        if not template_path.exists():
+            raise FileNotFoundError(
+                f"Template file missing for '{template_name}': {template_path}"
+            )
+
+
 # ------------------------------------------------------------
 # FILE HELPERS
 # ------------------------------------------------------------
@@ -74,14 +95,15 @@ def setup_folders():
 def read_text_file(path: Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"Missing file: {path}")
+
     return path.read_text(encoding="utf-8")
 
 
-def write_text_file(path: Path, content: str):
+def write_text_file(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def load_history() -> list:
+def load_history() -> List[Dict[str, Any]]:
     if not HISTORY_PATH.exists():
         return []
 
@@ -91,7 +113,7 @@ def load_history() -> list:
         return []
 
 
-def save_history(history: list):
+def save_history(history: List[Dict[str, Any]]) -> None:
     HISTORY_PATH.write_text(
         json.dumps(history, indent=2, ensure_ascii=False),
         encoding="utf-8"
@@ -104,7 +126,7 @@ def add_history_record(
     qa_report_path: Path,
     architect_draft_path: Path,
     template_name: str
-):
+) -> None:
     history = load_history()
 
     history.append({
@@ -113,7 +135,7 @@ def add_history_record(
         "template_name": template_name,
         "final_prompt_path": str(final_prompt_path),
         "qa_report_path": str(qa_report_path),
-        "architect_draft_path": str(architect_draft_path)
+        "architect_draft_path": str(architect_draft_path),
     })
 
     save_history(history)
@@ -123,6 +145,7 @@ def make_safe_filename(text: str) -> str:
     text = text.lower()
     text = re.sub(r"[^a-z0-9]+", "_", text)
     text = text.strip("_")
+
     return text[:60] or "generated_prompt"
 
 
@@ -134,7 +157,7 @@ def timestamp() -> str:
 # AGENT SETUP
 # ------------------------------------------------------------
 
-def create_agents():
+def create_agents() -> Tuple[Agent, Agent, Agent]:
     architect_instructions = read_text_file(ARCHITECT_INSTRUCTIONS_PATH)
     qa_instructions = read_text_file(QA_INSTRUCTIONS_PATH)
     classifier_instructions = read_text_file(CLASSIFIER_INSTRUCTIONS_PATH)
@@ -164,10 +187,10 @@ def create_agents():
 # TEMPLATE SELECTION
 # ------------------------------------------------------------
 
-def choose_prompt_template() -> tuple[str, str]:
+def choose_prompt_template() -> Tuple[str, str]:
     """
-    Lets the user manually choose a prompt template.
-    Returns the template name and template content.
+    Allows the user to manually choose a prompt template.
+    Returns template name and template content.
     """
 
     print()
@@ -188,10 +211,7 @@ def choose_prompt_template() -> tuple[str, str]:
     template_name, filename, category = PROMPT_TEMPLATE_FILES[choice]
     template_path = TEMPLATES_DIR / filename
 
-    if not template_path.exists():
-        raise FileNotFoundError(f"Template file missing: {template_path}")
-
-    template_content = template_path.read_text(encoding="utf-8")
+    template_content = read_text_file(template_path)
 
     return template_name, template_content
 
@@ -199,9 +219,9 @@ def choose_prompt_template() -> tuple[str, str]:
 def auto_choose_prompt_template(
     prompt_classifier_agent: Agent,
     user_request: str
-) -> tuple[str, str]:
+) -> Tuple[str, str]:
     """
-    Uses the classifier agent to choose the best prompt template.
+    Uses the Prompt Classifier Agent to select the best template automatically.
     """
 
     classifier_result = Runner.run_sync(
@@ -219,12 +239,25 @@ def auto_choose_prompt_template(
     template_name, filename, template_category = PROMPT_TEMPLATE_FILES[choice]
     template_path = TEMPLATES_DIR / filename
 
-    if not template_path.exists():
-        raise FileNotFoundError(f"Template file missing: {template_path}")
-
-    template_content = template_path.read_text(encoding="utf-8")
+    template_content = read_text_file(template_path)
 
     return template_name, template_content
+
+
+def load_template_by_name(template_name_to_find: str) -> Optional[Tuple[str, str]]:
+    """
+    Finds and loads a template by display name.
+    Used when regenerating a prompt from history.
+    """
+
+    for key, (template_name, filename, category) in PROMPT_TEMPLATE_FILES.items():
+        if template_name == template_name_to_find:
+            template_path = TEMPLATES_DIR / filename
+            template_content = read_text_file(template_path)
+
+            return template_name, template_content
+
+    return None
 
 
 # ------------------------------------------------------------
@@ -257,8 +290,8 @@ def remove_outer_code_fence(text: str) -> str:
 
 def extract_final_prompt_from_qa(qa_output: str) -> str:
     """
-    Attempts to extract only the final revised master prompt from the QA output.
-    If it cannot find the marker, it returns the full QA output.
+    Attempts to extract the final revised prompt from QA output.
+    If no marker is found, returns the full QA output.
     """
 
     markers = [
@@ -275,44 +308,29 @@ def extract_final_prompt_from_qa(qa_output: str) -> str:
         if marker_upper in upper_output:
             start_index = upper_output.find(marker_upper)
             extracted = qa_output[start_index + len(marker):].strip()
+
             return remove_outer_code_fence(extracted)
 
     return qa_output.strip()
 
 
 # ------------------------------------------------------------
-# CORE WORKFLOWS
+# CORE GENERATION WORKFLOW
 # ------------------------------------------------------------
 
-def create_new_master_prompt(
+def generate_and_save_prompt(
+    user_request: str,
+    template_name: str,
+    template_content: str,
     prompt_architect_agent: Agent,
-    prompt_qa_agent: Agent,
-    prompt_classifier_agent: Agent
-):
-    print()
-    print("CREATE NEW MASTER PROMPT")
-    print("------------------------")
-    print("Type the rough prompt idea.")
-    print("Example: Create a prompt to help me debug beginner C# code.")
-    print()
-
-    user_request = input("Prompt idea: ").strip()
-
-    if not user_request:
-        print("No prompt idea entered.")
-        return
-
-    print()
-    auto_choice = input("Use automatic template selection? Y/N: ").strip().lower()
-
-    if auto_choice == "y":
-        print("Classifying prompt type...")
-        template_name, template_content = auto_choose_prompt_template(
-            prompt_classifier_agent,
-            user_request
-        )
-    else:
-        template_name, template_content = choose_prompt_template()
+    prompt_qa_agent: Agent
+) -> None:
+    """
+    Runs:
+    1. Prompt Architect Agent
+    2. Prompt QA Agent
+    3. Saves architect draft, QA report, final prompt, and history record
+    """
 
     architect_input = f"""
 USER'S ROUGH PROMPT IDEA:
@@ -378,16 +396,25 @@ Your task:
     file_stamp = timestamp()
     safe_name = make_safe_filename(user_request)
 
-    architect_draft_path = ARCHITECT_DRAFTS_DIR / f"{file_stamp}_{safe_name}_architect_draft.md"
-    qa_report_path = QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_qa_report.md"
-    final_prompt_path = FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_final_prompt.md"
+    architect_draft_path = (
+        ARCHITECT_DRAFTS_DIR / f"{file_stamp}_{safe_name}_architect_draft.md"
+    )
+
+    qa_report_path = (
+        QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_qa_report.md"
+    )
+
+    final_prompt_path = (
+        FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_final_prompt.md"
+    )
 
     write_text_file(
         architect_draft_path,
         f"# Architect Draft\n\n"
         f"## Original Request\n\n{user_request}\n\n"
         f"## Selected Template\n\n{template_name}\n\n"
-        f"---\n\n{architect_output}"
+        f"---\n\n"
+        f"{architect_output}"
     )
 
     write_text_file(
@@ -395,7 +422,8 @@ Your task:
         f"# QA Report\n\n"
         f"## Original Request\n\n{user_request}\n\n"
         f"## Selected Template\n\n{template_name}\n\n"
-        f"---\n\n{qa_output}"
+        f"---\n\n"
+        f"{qa_output}"
     )
 
     write_text_file(
@@ -403,7 +431,8 @@ Your task:
         f"# Final Master Prompt\n\n"
         f"## Original Request\n\n{user_request}\n\n"
         f"## Selected Template\n\n{template_name}\n\n"
-        f"---\n\n{final_prompt}"
+        f"---\n\n"
+        f"{final_prompt}"
     )
 
     add_history_record(
@@ -431,12 +460,55 @@ Your task:
         print("[Preview cut short. Full prompt is saved in the file.]")
 
 
-def list_saved_prompts() -> list:
+# ------------------------------------------------------------
+# MENU WORKFLOWS
+# ------------------------------------------------------------
+
+def create_new_master_prompt(
+    prompt_architect_agent: Agent,
+    prompt_qa_agent: Agent,
+    prompt_classifier_agent: Agent
+) -> None:
+    print()
+    print("CREATE NEW MASTER PROMPT")
+    print("------------------------")
+    print("Type the rough prompt idea.")
+    print("Example: Create a prompt to help me debug beginner C# code.")
+    print()
+
+    user_request = input("Prompt idea: ").strip()
+
+    if not user_request:
+        print("No prompt idea entered.")
+        return
+
+    print()
+    auto_choice = input("Use automatic template selection? Y/N: ").strip().lower()
+
+    if auto_choice == "y":
+        print("Classifying prompt type...")
+        template_name, template_content = auto_choose_prompt_template(
+            prompt_classifier_agent,
+            user_request
+        )
+    else:
+        template_name, template_content = choose_prompt_template()
+
+    generate_and_save_prompt(
+        user_request=user_request,
+        template_name=template_name,
+        template_content=template_content,
+        prompt_architect_agent=prompt_architect_agent,
+        prompt_qa_agent=prompt_qa_agent
+    )
+
+
+def list_saved_prompts() -> List[Path]:
     prompts = sorted(FINAL_PROMPTS_DIR.glob("*.md"), reverse=True)
     return prompts
 
 
-def show_saved_prompts():
+def show_saved_prompts() -> None:
     print()
     print("SAVED FINAL PROMPTS")
     print("-------------------")
@@ -453,7 +525,7 @@ def show_saved_prompts():
     print()
 
 
-def review_existing_prompt(prompt_qa_agent: Agent):
+def review_existing_prompt(prompt_qa_agent: Agent) -> None:
     print()
     print("REVIEW EXISTING SAVED PROMPT")
     print("----------------------------")
@@ -513,21 +585,28 @@ Prompt to review:
     file_stamp = timestamp()
     safe_name = make_safe_filename(selected_prompt_path.stem)
 
-    qa_report_path = QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_review_report.md"
-    revised_prompt_path = FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_revised_prompt.md"
+    qa_report_path = (
+        QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_review_report.md"
+    )
+
+    revised_prompt_path = (
+        FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_revised_prompt.md"
+    )
 
     write_text_file(
         qa_report_path,
         f"# QA Review of Existing Prompt\n\n"
         f"## Reviewed File\n\n{selected_prompt_path}\n\n"
-        f"---\n\n{qa_output}"
+        f"---\n\n"
+        f"{qa_output}"
     )
 
     write_text_file(
         revised_prompt_path,
         f"# Revised Master Prompt\n\n"
         f"## Source File\n\n{selected_prompt_path}\n\n"
-        f"---\n\n{final_prompt}"
+        f"---\n\n"
+        f"{final_prompt}"
     )
 
     print()
@@ -537,23 +616,159 @@ Prompt to review:
     print(f"QA review saved to: {qa_report_path}")
 
 
+def show_prompt_history() -> None:
+    print()
+    print("PROMPT HISTORY")
+    print("--------------")
+
+    history = load_history()
+
+    if not history:
+        print("No prompt history found.")
+        return
+
+    records = list(reversed(history))
+
+    for index, record in enumerate(records, start=1):
+        created_at = record.get("created_at", "unknown date")
+        original_request = record.get("original_request", "No request recorded")
+        template_name = record.get("template_name", "Unknown template")
+
+        short_request = original_request[:100]
+
+        if len(original_request) > 100:
+            short_request += "..."
+
+        print(f"{index}. [{created_at}] {template_name}")
+        print(f"   {short_request}")
+
+    print()
+
+
+def regenerate_prompt_from_history(
+    prompt_architect_agent: Agent,
+    prompt_qa_agent: Agent,
+    prompt_classifier_agent: Agent
+) -> None:
+    print()
+    print("REGENERATE PROMPT FROM HISTORY")
+    print("------------------------------")
+
+    history = load_history()
+
+    if not history:
+        print("No prompt history found.")
+        return
+
+    records = list(reversed(history))
+
+    for index, record in enumerate(records, start=1):
+        created_at = record.get("created_at", "unknown date")
+        original_request = record.get("original_request", "No request recorded")
+        template_name = record.get("template_name", "Unknown template")
+
+        short_request = original_request[:100]
+
+        if len(original_request) > 100:
+            short_request += "..."
+
+        print(f"{index}. [{created_at}] {template_name}")
+        print(f"   {short_request}")
+
+    print()
+    choice = input("Choose a history record number to regenerate: ").strip()
+
+    if not choice.isdigit():
+        print("Invalid choice.")
+        return
+
+    selected_index = int(choice) - 1
+
+    if selected_index < 0 or selected_index >= len(records):
+        print("Choice out of range.")
+        return
+
+    selected_record = records[selected_index]
+    user_request = selected_record.get("original_request", "").strip()
+    previous_template_name = selected_record.get("template_name", "")
+
+    if not user_request:
+        print("Selected history record has no original request.")
+        return
+
+    print()
+    print("Selected request:")
+    print(user_request)
+    print()
+    print(f"Previous template: {previous_template_name or 'Unknown'}")
+    print()
+
+    print("Template choice:")
+    print("1. Use previous template if available")
+    print("2. Auto-select template again")
+    print("3. Choose template manually")
+    print()
+
+    mode = input("Choose option 1, 2, or 3: ").strip()
+
+    if mode == "1":
+        loaded_template = load_template_by_name(previous_template_name)
+
+        if loaded_template is None:
+            print("Previous template not found. Auto-selecting template instead.")
+            template_name, template_content = auto_choose_prompt_template(
+                prompt_classifier_agent,
+                user_request
+            )
+        else:
+            template_name, template_content = loaded_template
+
+    elif mode == "2":
+        print("Classifying prompt type...")
+        template_name, template_content = auto_choose_prompt_template(
+            prompt_classifier_agent,
+            user_request
+        )
+
+    elif mode == "3":
+        template_name, template_content = choose_prompt_template()
+
+    else:
+        print("Invalid choice. Auto-selecting template.")
+        template_name, template_content = auto_choose_prompt_template(
+            prompt_classifier_agent,
+            user_request
+        )
+
+    generate_and_save_prompt(
+        user_request=user_request,
+        template_name=template_name,
+        template_content=template_content,
+        prompt_architect_agent=prompt_architect_agent,
+        prompt_qa_agent=prompt_qa_agent
+    )
+
+
 # ------------------------------------------------------------
-# MENU
+# MAIN MENU
 # ------------------------------------------------------------
 
-def print_menu():
+def print_menu() -> None:
     print()
     print("PROMPT ARCHITECT AGENT")
     print("======================")
     print("1. Create new master prompt")
     print("2. Review existing saved prompt")
     print("3. Show saved prompts")
-    print("4. Exit")
+    print("4. Show prompt history")
+    print("5. Regenerate prompt from history")
+    print("6. Exit")
     print()
 
 
-def main():
+def main() -> None:
     setup_folders()
+    check_required_files()
 
     prompt_architect_agent, prompt_qa_agent, prompt_classifier_agent = create_agents()
 
@@ -575,11 +790,21 @@ def main():
             show_saved_prompts()
 
         elif choice == "4":
+            show_prompt_history()
+
+        elif choice == "5":
+            regenerate_prompt_from_history(
+                prompt_architect_agent,
+                prompt_qa_agent,
+                prompt_classifier_agent
+            )
+
+        elif choice == "6":
             print("Exiting Prompt Architect Agent.")
             break
 
         else:
-            print("Invalid choice. Please choose 1, 2, 3, or 4.")
+            print("Invalid choice. Please choose 1, 2, 3, 4, 5, or 6.")
 
 
 if __name__ == "__main__":
