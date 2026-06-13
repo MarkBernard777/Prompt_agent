@@ -770,6 +770,93 @@ def show_prompt_scores() -> None:
 
     print()
 
+def show_score_summary() -> None:
+    print()
+    print("PROMPT SCORE SUMMARY")
+    print("--------------------")
+
+    scores = load_scores()
+
+    if not scores:
+        print("No prompt scores found.")
+        return
+
+    valid_scores = [
+        record for record in scores
+        if isinstance(record.get("qa_score"), (int, float))
+    ]
+
+    total_records = len(scores)
+    total_valid_scores = len(valid_scores)
+
+    print(f"Total score records: {total_records}")
+    print(f"Records with numeric QA score: {total_valid_scores}")
+
+    if not valid_scores:
+        print("No numeric QA scores available yet.")
+        return
+
+    score_values = [record["qa_score"] for record in valid_scores]
+
+    average_score = sum(score_values) / len(score_values)
+    highest_score = max(score_values)
+    lowest_score = min(score_values)
+
+    print(f"Average QA score: {average_score:.2f}/10")
+    print(f"Highest QA score: {highest_score}/10")
+    print(f"Lowest QA score: {lowest_score}/10")
+
+    print()
+    print("STATUS COUNTS")
+    print("-------------")
+
+    status_counts = {}
+
+    for record in scores:
+        status = record.get("pass_fail", "UNKNOWN")
+        status_counts[status] = status_counts.get(status, 0) + 1
+
+    for status, count in status_counts.items():
+        print(f"{status}: {count}")
+
+    print()
+    print("AVERAGE SCORE BY TEMPLATE")
+    print("-------------------------")
+
+    template_scores = {}
+
+    for record in valid_scores:
+        template_name = record.get("template_name", "Unknown template")
+        qa_score = record.get("qa_score")
+
+        if template_name not in template_scores:
+            template_scores[template_name] = []
+
+        template_scores[template_name].append(qa_score)
+
+    for template_name, values in template_scores.items():
+        template_average = sum(values) / len(values)
+        print(f"{template_name}: {template_average:.2f}/10 from {len(values)} prompt(s)")
+
+    print()
+    print("BEST PROMPT")
+    print("-----------")
+
+    best_record = max(valid_scores, key=lambda record: record["qa_score"])
+    print(f"Score: {best_record.get('qa_score')}/10")
+    print(f"Template: {best_record.get('template_name', 'Unknown template')}")
+    print(f"Request: {best_record.get('original_request', 'No request recorded')}")
+
+    print()
+    print("LOWEST SCORING PROMPT")
+    print("---------------------")
+
+    lowest_record = min(valid_scores, key=lambda record: record["qa_score"])
+    print(f"Score: {lowest_record.get('qa_score')}/10")
+    print(f"Template: {lowest_record.get('template_name', 'Unknown template')}")
+    print(f"Request: {lowest_record.get('original_request', 'No request recorded')}")
+    print()    
+
 def regenerate_prompt_from_history(
     prompt_architect_agent: Agent,
     prompt_qa_agent: Agent,
@@ -888,7 +975,8 @@ def print_menu() -> None:
     print("4. Show prompt history")
     print("5. Regenerate prompt from history")
     print("6. Show prompt quality scores")
-    print("7. Exit")
+    print("7. Show score summary")
+    print("8. Exit")
     print()
 
 
@@ -929,11 +1017,14 @@ def main() -> None:
             show_prompt_scores()
 
         elif choice == "7":
+            show_score_summary()
+
+        elif choice == "8":
             print("Exiting Prompt Architect Agent.")
             break
 
         else:
-            print("Invalid choice. Please choose 1, 2, 3, 4, 5, 6, or 7.")
+            print("Invalid choice. Please choose 1, 2, 3, 4, 5, 6, 7, or 8.")
 
 
 if __name__ == "__main__":
