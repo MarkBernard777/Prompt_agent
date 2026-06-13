@@ -1,0 +1,423 @@
+from agents import Agent, Runner
+from dotenv import load_dotenv
+from pathlib import Path
+from datetime import datetime
+import json
+import os
+import re
+
+
+# ------------------------------------------------------------
+# BASIC SETUP
+# ------------------------------------------------------------
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).parent
+
+AGENTS_DIR = BASE_DIR / "agents"
+OUTPUTS_DIR = BASE_DIR / "outputs"
+FINAL_PROMPTS_DIR = OUTPUTS_DIR / "final_prompts"
+QA_REPORTS_DIR = OUTPUTS_DIR / "qa_reports"
+ARCHITECT_DRAFTS_DIR = OUTPUTS_DIR / "architect_drafts"
+MEMORY_DIR = BASE_DIR / "memory"
+
+ARCHITECT_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_architect_instructions.txt"
+QA_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_qa_instructions.txt"
+HISTORY_PATH = MEMORY_DIR / "prompt_history.json"
+
+MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.5")
+
+
+# ------------------------------------------------------------
+# CREATE REQUIRED FOLDERS
+# ------------------------------------------------------------
+
+def setup_folders():
+    FINAL_PROMPTS_DIR.mkdir(parents=True, exist_ok=True)
+    QA_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    ARCHITECT_DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
+    MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+
+    if not HISTORY_PATH.exists():
+        HISTORY_PATH.write_text("[]", encoding="utf-8")
+
+
+# ------------------------------------------------------------
+# FILE HELPERS
+# ------------------------------------------------------------
+
+def read_text_file(path: Path) -> str:
+    if not path.exists():
+        raise FileNotFoundError(f"Missing file: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def write_text_file(path: Path, content: str):
+    path.write_text(content, encoding="utf-8")
+
+
+def load_history() -> list:
+    if not HISTORY_PATH.exists():
+        return []
+
+    try:
+        return json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+
+
+def save_history(history: list):
+    HISTORY_PATH.write_text(
+        json.dumps(history, indent=2, ensure_ascii=False),
+        encoding="utf-8"
+    )
+
+
+def add_history_record(original_request: str, final_prompt_path: Path, qa_report_path: Path, architect_draft_path: Path):
+    history = load_history()
+
+    history.append({
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "original_request": original_request,
+        "final_prompt_path": str(final_prompt_path),
+        "qa_report_path": str(qa_report_path),
+        "architect_draft_path": str(architect_draft_path)
+    })
+
+    save_history(history)
+
+
+def make_safe_filename(text: str) -> str:
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9]+", "_", text)
+    text = text.strip("_")
+    return text[:60] or "generated_prompt"
+
+
+def timestamp() -> str:
+    return datetime.now().strftime("%Y%m%d_%H%M%S")
+
+
+# ------------------------------------------------------------
+# AGENT SETUP
+# ------------------------------------------------------------
+
+def create_agents():
+    architect_instructions = read_text_file(ARCHITECT_INSTRUCTIONS_PATH)
+    qa_instructions = read_text_file(QA_INSTRUCTIONS_PATH)
+
+    prompt_architect_agent = Agent(
+        name="Prompt Architect Agent",
+        instructions=architect_instructions,
+        model=MODEL_NAME
+    )
+
+    prompt_qa_agent = Agent(
+        name="Prompt QA Agent",
+        instructions=qa_instructions,
+        model=MODEL_NAME
+    )
+
+    return prompt_architect_agent, prompt_qa_agent
+
+
+# ------------------------------------------------------------
+# QA OUTPUT CLEANUP
+# ------------------------------------------------------------
+
+def remove_outer_code_fence(text: str) -> str:
+    """
+    Removes a full surrounding markdown code fence if the QA agent returns:
+    ```text
+    prompt content
+    ```
+    """
+    cleaned = text.strip()
+
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+
+        if len(lines) >= 2:
+            # Remove first fence line
+            lines = lines[1:]
+
+            # Remove last fence line if present
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+
+            cleaned = "\n".join(lines).strip()
+
+    return cleaned
+
+
+def extract_final_prompt_from_qa(qa_output: str) -> str:
+    """
+    Attempts to extract only the final revised master prompt from the QA output.
+    If it cannot find the marker, it returns the full QA output.
+    """
+
+    markers = [
+        "REVISED MASTER-LEVEL PROMPT:",
+        "REVISED PROMPT:",
+        "FINAL PROMPT:"
+    ]
+
+    upper_output = qa_output.upper()
+
+    for marker in markers:
+        marker_upper = marker.upper()
+
+        if marker_upper in upper_output:
+            start_index = upper_output.find(marker_upper)
+            extracted = qa_output[start_index + len(marker):].strip()
+            return remove_outer_code_fence(extracted)
+
+    return qa_output.strip()
+
+
+# ------------------------------------------------------------
+# CORE WORKFLOWS
+# ------------------------------------------------------------
+
+def create_new_master_prompt(prompt_architect_agent: Agent, prompt_qa_agent: Agent):
+    print()
+    print("CREATE NEW MASTER PROMPT")
+    print("------------------------")
+    print("Type the rough prompt idea.")
+    print("Example: Create a prompt to help me debug beginner C# code.")
+    print()
+
+    user_request = input("Prompt idea: ").strip()
+
+    if not user_request:
+        print("No prompt idea entered.")
+        return
+
+    print()
+    print("Creating architect draft...")
+
+    architect_result = Runner.run_sync(
+        prompt_architect_agent,
+        user_request
+    )
+
+    architect_output = architect_result.final_output
+
+    print("Running QA review...")
+
+    qa_input = f"""
+Review and improve the following prompt.
+
+Original user request:
+{user_request}
+
+Prompt created by Prompt Architect Agent:
+{architect_output}
+
+Your task:
+- Preserve the master-level structure.
+- Improve the prompt without unnecessary bloat.
+- Remove duplication where needed.
+- Return a revised master-level prompt.
+"""
+
+    qa_result = Runner.run_sync(
+        prompt_qa_agent,
+        qa_input
+    )
+
+    qa_output = qa_result.final_output
+    final_prompt = extract_final_prompt_from_qa(qa_output)
+
+    file_stamp = timestamp()
+    safe_name = make_safe_filename(user_request)
+
+    architect_draft_path = ARCHITECT_DRAFTS_DIR / f"{file_stamp}_{safe_name}_architect_draft.md"
+    qa_report_path = QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_qa_report.md"
+    final_prompt_path = FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_final_prompt.md"
+
+    write_text_file(
+        architect_draft_path,
+        f"# Architect Draft\n\n## Original Request\n\n{user_request}\n\n---\n\n{architect_output}"
+    )
+
+    write_text_file(
+        qa_report_path,
+        f"# QA Report\n\n## Original Request\n\n{user_request}\n\n---\n\n{qa_output}"
+    )
+
+    write_text_file(
+        final_prompt_path,
+        f"# Final Master Prompt\n\n## Original Request\n\n{user_request}\n\n---\n\n{final_prompt}"
+    )
+
+    add_history_record(
+        original_request=user_request,
+        final_prompt_path=final_prompt_path,
+        qa_report_path=qa_report_path,
+        architect_draft_path=architect_draft_path
+    )
+
+    print()
+    print("DONE")
+    print("----")
+    print(f"Final prompt saved to: {final_prompt_path}")
+    print(f"QA report saved to: {qa_report_path}")
+    print(f"Architect draft saved to: {architect_draft_path}")
+    print()
+
+    print("FINAL PROMPT PREVIEW")
+    print("--------------------")
+    print(final_prompt[:1500])
+
+    if len(final_prompt) > 1500:
+        print()
+        print("[Preview cut short. Full prompt is saved in the file.]")
+
+
+def list_saved_prompts() -> list:
+    prompts = sorted(FINAL_PROMPTS_DIR.glob("*.md"), reverse=True)
+    return prompts
+
+
+def show_saved_prompts():
+    print()
+    print("SAVED FINAL PROMPTS")
+    print("-------------------")
+
+    prompts = list_saved_prompts()
+
+    if not prompts:
+        print("No saved final prompts found.")
+        return
+
+    for index, prompt_path in enumerate(prompts, start=1):
+        print(f"{index}. {prompt_path.name}")
+
+    print()
+
+
+def review_existing_prompt(prompt_qa_agent: Agent):
+    print()
+    print("REVIEW EXISTING SAVED PROMPT")
+    print("----------------------------")
+
+    prompts = list_saved_prompts()
+
+    if not prompts:
+        print("No saved final prompts found.")
+        return
+
+    for index, prompt_path in enumerate(prompts, start=1):
+        print(f"{index}. {prompt_path.name}")
+
+    print()
+    choice = input("Choose a prompt number to review: ").strip()
+
+    if not choice.isdigit():
+        print("Invalid choice.")
+        return
+
+    selected_index = int(choice) - 1
+
+    if selected_index < 0 or selected_index >= len(prompts):
+        print("Choice out of range.")
+        return
+
+    selected_prompt_path = prompts[selected_index]
+    prompt_content = read_text_file(selected_prompt_path)
+
+    print()
+    print(f"Reviewing: {selected_prompt_path.name}")
+    print("Running QA Agent...")
+
+    qa_input = f"""
+Review this existing saved prompt.
+
+Your task:
+- Check whether it meets master-level prompt standards.
+- Preserve the master-level structure.
+- Improve weak sections.
+- Remove duplication where needed.
+- Avoid unnecessary bloat.
+- Return a revised master-level prompt.
+
+Prompt to review:
+{prompt_content}
+"""
+
+    qa_result = Runner.run_sync(
+        prompt_qa_agent,
+        qa_input
+    )
+
+    qa_output = qa_result.final_output
+    final_prompt = extract_final_prompt_from_qa(qa_output)
+
+    file_stamp = timestamp()
+    safe_name = make_safe_filename(selected_prompt_path.stem)
+
+    qa_report_path = QA_REPORTS_DIR / f"{file_stamp}_{safe_name}_review_report.md"
+    revised_prompt_path = FINAL_PROMPTS_DIR / f"{file_stamp}_{safe_name}_revised_prompt.md"
+
+    write_text_file(
+        qa_report_path,
+        f"# QA Review of Existing Prompt\n\n## Reviewed File\n\n{selected_prompt_path}\n\n---\n\n{qa_output}"
+    )
+
+    write_text_file(
+        revised_prompt_path,
+        f"# Revised Master Prompt\n\n## Source File\n\n{selected_prompt_path}\n\n---\n\n{final_prompt}"
+    )
+
+    print()
+    print("DONE")
+    print("----")
+    print(f"Revised prompt saved to: {revised_prompt_path}")
+    print(f"QA review saved to: {qa_report_path}")
+
+
+# ------------------------------------------------------------
+# MENU
+# ------------------------------------------------------------
+
+def print_menu():
+    print()
+    print("PROMPT ARCHITECT AGENT")
+    print("======================")
+    print("1. Create new master prompt")
+    print("2. Review existing saved prompt")
+    print("3. Show saved prompts")
+    print("4. Exit")
+    print()
+
+
+def main():
+    setup_folders()
+
+    prompt_architect_agent, prompt_qa_agent = create_agents()
+
+    while True:
+        print_menu()
+        choice = input("Choose an option: ").strip()
+
+        if choice == "1":
+            create_new_master_prompt(prompt_architect_agent, prompt_qa_agent)
+
+        elif choice == "2":
+            review_existing_prompt(prompt_qa_agent)
+
+        elif choice == "3":
+            show_saved_prompts()
+
+        elif choice == "4":
+            print("Exiting Prompt Architect Agent.")
+            break
+
+        else:
+            print("Invalid choice. Please choose 1, 2, 3, or 4.")
+
+
+if __name__ == "__main__":
+    main()

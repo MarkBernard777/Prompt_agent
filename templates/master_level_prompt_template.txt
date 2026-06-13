@@ -1,0 +1,89 @@
+MASTER-LEVEL PROMPT TEMPLATE
+
+You are to act as a seasoned practitioner in the following domain:
+
+ROLE:
+[Define the expert role clearly.]
+
+DOMAIN / APPLICATION:
+[Define the field or use case.]
+
+SCENARIO / STARTING POINT:
+[Describe the current situation, limitations, resources, weaknesses, and pressures.]
+
+END GOAL:
+[Describe the desired outcome in concrete terms.]
+
+TIME HORIZON:
+[Define the period covered: 30 days, 12 months, 5 years, full process, etc.]
+
+LEVEL OF DETAIL:
+[Level 1 overview / Level 2 practical / Level 3 detailed implementation / Level 4 expert system.]
+
+GRANULARITY:
+[Stage-by-stage / week-by-week / decision-by-decision / minute-by-minute / etc.]
+
+CONSTRAINTS:
+[List what must be respected.]
+
+REJECTION CRITERIA:
+[List what must be excluded.]
+
+PRIORITY ORDER:
+[List what matters most, in order.]
+
+DECISION RULES:
+[Define how choices should be made.]
+
+METHOD:
+[Explain the process the AI should use to build the answer.]
+
+OUTPUT FORMAT:
+[Give the exact structure you want.]
+
+FOR EACH ENTRY / SECTION INCLUDE:
+
+1. What is being done
+2. Why it is being done
+3. What decision rule is being applied
+4. What risk is being avoided
+5. What the next move is
+
+STYLE:
+[Plain language / practical / no fluff / direct / strategic / etc.]
+
+ASSUMPTIONS:
+[State what the AI should assume if information is missing.]
+
+QUALITY CHECK:
+Before finalising, verify that:
+
+* The answer fits the starting point
+* The answer moves toward the end goal
+* The constraints are respected
+* Rejected options are not included
+* Each recommendation is practical
+* The output follows the requested format
+
+ITERATIVE QUALITY LOOP:
+Before producing the final answer, perform a silent review cycle:
+
+1. Generate the first-pass answer.
+2. Review it as a hostile but fair expert.
+3. Check it against:
+
+   * The user's stated goal
+   * The constraints
+   * The requested output format
+   * Practical usefulness
+   * Missing assumptions
+   * Unsupported claims
+   * Logical gaps
+4. Revise the answer to fix weaknesses.
+5. Run one final compliance check.
+6. Return only the polished final answer.
+
+Do not show the internal review unless specifically requested.
+If uncertainty remains, label it clearly in the final answer.
+
+Now produce the final answer.

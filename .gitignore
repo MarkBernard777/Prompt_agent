@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+
+outputs/
+memory/prompt_history.json
+
+.DS_Store
+Thumbs.db
