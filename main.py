@@ -16,25 +16,40 @@ load_dotenv()
 BASE_DIR = Path(__file__).parent
 
 AGENTS_DIR = BASE_DIR / "agents"
+TEMPLATES_DIR = BASE_DIR / "templates"
 OUTPUTS_DIR = BASE_DIR / "outputs"
 FINAL_PROMPTS_DIR = OUTPUTS_DIR / "final_prompts"
 QA_REPORTS_DIR = OUTPUTS_DIR / "qa_reports"
 ARCHITECT_DRAFTS_DIR = OUTPUTS_DIR / "architect_drafts"
 MEMORY_DIR = BASE_DIR / "memory"
-TEMPLATES_DIR = BASE_DIR / "templates"
-PROMPT_TEMPLATE_FILES = {
-    "1": ("General master prompt", "master_level_prompt_template.txt"),
-    "2": ("Learning prompt", "learning_prompt_template.txt"),
-    "3": ("Coding prompt", "coding_prompt_template.txt"),
-    "4": ("Planning prompt", "planning_prompt_template.txt"),
-    "5": ("Agent-building prompt", "agent_prompt_template.txt"),
-}
 
 ARCHITECT_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_architect_instructions.txt"
 QA_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_qa_instructions.txt"
+CLASSIFIER_INSTRUCTIONS_PATH = AGENTS_DIR / "prompt_classifier_instructions.txt"
 HISTORY_PATH = MEMORY_DIR / "prompt_history.json"
 
 MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.5")
+
+
+# ------------------------------------------------------------
+# TEMPLATE CONFIG
+# ------------------------------------------------------------
+
+PROMPT_TEMPLATE_FILES = {
+    "1": ("General master prompt", "master_level_prompt_template.txt", "general"),
+    "2": ("Learning prompt", "learning_prompt_template.txt", "learning"),
+    "3": ("Coding prompt", "coding_prompt_template.txt", "coding"),
+    "4": ("Planning prompt", "planning_prompt_template.txt", "planning"),
+    "5": ("Agent-building prompt", "agent_prompt_template.txt", "agent"),
+}
+
+TEMPLATE_CATEGORY_TO_CHOICE = {
+    "general": "1",
+    "learning": "2",
+    "coding": "3",
+    "planning": "4",
+    "agent": "5",
+}
 
 
 # ------------------------------------------------------------
@@ -83,12 +98,19 @@ def save_history(history: list):
     )
 
 
-def add_history_record(original_request: str, final_prompt_path: Path, qa_report_path: Path, architect_draft_path: Path):
+def add_history_record(
+    original_request: str,
+    final_prompt_path: Path,
+    qa_report_path: Path,
+    architect_draft_path: Path,
+    template_name: str
+):
     history = load_history()
 
     history.append({
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "original_request": original_request,
+        "template_name": template_name,
         "final_prompt_path": str(final_prompt_path),
         "qa_report_path": str(qa_report_path),
         "architect_draft_path": str(architect_draft_path)
@@ -107,37 +129,6 @@ def make_safe_filename(text: str) -> str:
 def timestamp() -> str:
     return datetime.now().strftime("%Y%m%d_%H%M%S")
 
-def choose_prompt_template() -> tuple[str, str]:
-    """
-    Lets the user choose a prompt template.
-    Returns the template name and template content.
-    """
-
-    print()
-    print("CHOOSE PROMPT TEMPLATE")
-    print("----------------------")
-
-    for key, (template_name, filename) in PROMPT_TEMPLATE_FILES.items():
-        print(f"{key}. {template_name}")
-
-    print()
-
-    choice = input("Choose template number: ").strip()
-
-    if choice not in PROMPT_TEMPLATE_FILES:
-        print("Invalid choice. Using General master prompt.")
-        choice = "1"
-
-    template_name, filename = PROMPT_TEMPLATE_FILES[choice]
-    template_path = TEMPLATES_DIR / filename
-
-    if not template_path.exists():
-        raise FileNotFoundError(f"Template file missing: {template_path}")
-
-    template_content = template_path.read_text(encoding="utf-8")
-
-    return template_name, template_content
-
 
 # ------------------------------------------------------------
 # AGENT SETUP
@@ -146,6 +137,7 @@ def choose_prompt_template() -> tuple[str, str]:
 def create_agents():
     architect_instructions = read_text_file(ARCHITECT_INSTRUCTIONS_PATH)
     qa_instructions = read_text_file(QA_INSTRUCTIONS_PATH)
+    classifier_instructions = read_text_file(CLASSIFIER_INSTRUCTIONS_PATH)
 
     prompt_architect_agent = Agent(
         name="Prompt Architect Agent",
@@ -159,7 +151,80 @@ def create_agents():
         model=MODEL_NAME
     )
 
-    return prompt_architect_agent, prompt_qa_agent
+    prompt_classifier_agent = Agent(
+        name="Prompt Classifier Agent",
+        instructions=classifier_instructions,
+        model=MODEL_NAME
+    )
+
+    return prompt_architect_agent, prompt_qa_agent, prompt_classifier_agent
+
+
+# ------------------------------------------------------------
+# TEMPLATE SELECTION
+# ------------------------------------------------------------
+
+def choose_prompt_template() -> tuple[str, str]:
+    """
+    Lets the user manually choose a prompt template.
+    Returns the template name and template content.
+    """
+
+    print()
+    print("CHOOSE PROMPT TEMPLATE")
+    print("----------------------")
+
+    for key, (template_name, filename, category) in PROMPT_TEMPLATE_FILES.items():
+        print(f"{key}. {template_name}")
+
+    print()
+
+    choice = input("Choose template number: ").strip()
+
+    if choice not in PROMPT_TEMPLATE_FILES:
+        print("Invalid choice. Using General master prompt.")
+        choice = "1"
+
+    template_name, filename, category = PROMPT_TEMPLATE_FILES[choice]
+    template_path = TEMPLATES_DIR / filename
+
+    if not template_path.exists():
+        raise FileNotFoundError(f"Template file missing: {template_path}")
+
+    template_content = template_path.read_text(encoding="utf-8")
+
+    return template_name, template_content
+
+
+def auto_choose_prompt_template(
+    prompt_classifier_agent: Agent,
+    user_request: str
+) -> tuple[str, str]:
+    """
+    Uses the classifier agent to choose the best prompt template.
+    """
+
+    classifier_result = Runner.run_sync(
+        prompt_classifier_agent,
+        user_request
+    )
+
+    category = classifier_result.final_output.strip().lower()
+
+    if category not in TEMPLATE_CATEGORY_TO_CHOICE:
+        category = "general"
+
+    choice = TEMPLATE_CATEGORY_TO_CHOICE[category]
+
+    template_name, filename, template_category = PROMPT_TEMPLATE_FILES[choice]
+    template_path = TEMPLATES_DIR / filename
+
+    if not template_path.exists():
+        raise FileNotFoundError(f"Template file missing: {template_path}")
+
+    template_content = template_path.read_text(encoding="utf-8")
+
+    return template_name, template_content
 
 
 # ------------------------------------------------------------
@@ -173,16 +238,15 @@ def remove_outer_code_fence(text: str) -> str:
     prompt content
     ```
     """
+
     cleaned = text.strip()
 
     if cleaned.startswith("```"):
         lines = cleaned.splitlines()
 
         if len(lines) >= 2:
-            # Remove first fence line
             lines = lines[1:]
 
-            # Remove last fence line if present
             if lines and lines[-1].strip() == "```":
                 lines = lines[:-1]
 
@@ -220,7 +284,11 @@ def extract_final_prompt_from_qa(qa_output: str) -> str:
 # CORE WORKFLOWS
 # ------------------------------------------------------------
 
-def create_new_master_prompt(prompt_architect_agent: Agent, prompt_qa_agent: Agent):
+def create_new_master_prompt(
+    prompt_architect_agent: Agent,
+    prompt_qa_agent: Agent,
+    prompt_classifier_agent: Agent
+):
     print()
     print("CREATE NEW MASTER PROMPT")
     print("------------------------")
@@ -234,7 +302,17 @@ def create_new_master_prompt(prompt_architect_agent: Agent, prompt_qa_agent: Age
         print("No prompt idea entered.")
         return
 
-    template_name, template_content = choose_prompt_template()
+    print()
+    auto_choice = input("Use automatic template selection? Y/N: ").strip().lower()
+
+    if auto_choice == "y":
+        print("Classifying prompt type...")
+        template_name, template_content = auto_choose_prompt_template(
+            prompt_classifier_agent,
+            user_request
+        )
+    else:
+        template_name, template_content = choose_prompt_template()
 
     architect_input = f"""
 USER'S ROUGH PROMPT IDEA:
@@ -276,6 +354,9 @@ Review and improve the following prompt.
 Original user request:
 {user_request}
 
+Selected template:
+{template_name}
+
 Prompt created by Prompt Architect Agent:
 {architect_output}
 
@@ -303,24 +384,34 @@ Your task:
 
     write_text_file(
         architect_draft_path,
-        f"# Architect Draft\n\n## Original Request\n\n{user_request}\n\n---\n\n{architect_output}"
+        f"# Architect Draft\n\n"
+        f"## Original Request\n\n{user_request}\n\n"
+        f"## Selected Template\n\n{template_name}\n\n"
+        f"---\n\n{architect_output}"
     )
 
     write_text_file(
         qa_report_path,
-        f"# QA Report\n\n## Original Request\n\n{user_request}\n\n---\n\n{qa_output}"
+        f"# QA Report\n\n"
+        f"## Original Request\n\n{user_request}\n\n"
+        f"## Selected Template\n\n{template_name}\n\n"
+        f"---\n\n{qa_output}"
     )
 
     write_text_file(
         final_prompt_path,
-        f"# Final Master Prompt\n\n## Original Request\n\n{user_request}\n\n---\n\n{final_prompt}"
+        f"# Final Master Prompt\n\n"
+        f"## Original Request\n\n{user_request}\n\n"
+        f"## Selected Template\n\n{template_name}\n\n"
+        f"---\n\n{final_prompt}"
     )
 
     add_history_record(
         original_request=user_request,
         final_prompt_path=final_prompt_path,
         qa_report_path=qa_report_path,
-        architect_draft_path=architect_draft_path
+        architect_draft_path=architect_draft_path,
+        template_name=template_name
     )
 
     print()
@@ -427,12 +518,16 @@ Prompt to review:
 
     write_text_file(
         qa_report_path,
-        f"# QA Review of Existing Prompt\n\n## Reviewed File\n\n{selected_prompt_path}\n\n---\n\n{qa_output}"
+        f"# QA Review of Existing Prompt\n\n"
+        f"## Reviewed File\n\n{selected_prompt_path}\n\n"
+        f"---\n\n{qa_output}"
     )
 
     write_text_file(
         revised_prompt_path,
-        f"# Revised Master Prompt\n\n## Source File\n\n{selected_prompt_path}\n\n---\n\n{final_prompt}"
+        f"# Revised Master Prompt\n\n"
+        f"## Source File\n\n{selected_prompt_path}\n\n"
+        f"---\n\n{final_prompt}"
     )
 
     print()
@@ -460,14 +555,18 @@ def print_menu():
 def main():
     setup_folders()
 
-    prompt_architect_agent, prompt_qa_agent = create_agents()
+    prompt_architect_agent, prompt_qa_agent, prompt_classifier_agent = create_agents()
 
     while True:
         print_menu()
         choice = input("Choose an option: ").strip()
 
         if choice == "1":
-            create_new_master_prompt(prompt_architect_agent, prompt_qa_agent)
+            create_new_master_prompt(
+                prompt_architect_agent,
+                prompt_qa_agent,
+                prompt_classifier_agent
+            )
 
         elif choice == "2":
             review_existing_prompt(prompt_qa_agent)
